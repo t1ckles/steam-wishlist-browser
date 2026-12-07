@@ -56,10 +56,10 @@ header.top{
   border-bottom:1px solid var(--line);
 }
 .top-in{max-width:1680px;margin:0 auto;padding:12px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
-.brand{display:flex;align-items:baseline;gap:10px;margin-right:4px}
+.brand{display:flex;align-items:baseline;gap:10px;margin-right:4px;min-width:0}
 .brand h1{font-size:21px;letter-spacing:.2px}
-.brand .count{font-size:12.5px;color:var(--ink-3);white-space:nowrap}
-.search{position:relative;flex:1 1 260px;min-width:200px;max-width:460px}
+.brand .count{font-size:12.5px;color:var(--ink-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.search{position:relative;flex:1 1 220px;min-width:180px;max-width:420px}
 .search input{
   width:100%;padding:9px 32px 9px 34px;border:1px solid var(--line-2);border-radius:999px;
   background:var(--card);
@@ -74,7 +74,7 @@ select,.btn{
   padding:7px 11px;cursor:pointer;
 }
 select:hover,.btn:hover{border-color:var(--ink-3);background:#fff}
-.btn{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;text-decoration:none}
 .btn.primary{background:var(--slate);border-color:var(--slate);color:#fff}
 .btn.primary:hover{background:#26474f}
 .btn.ghost{background:transparent}
@@ -420,7 +420,7 @@ pre.cmd{background:var(--ink);color:#F3E9D8;border-radius:9px;padding:11px 13px;
 
     <button class="btn" id="btnFilters" aria-pressed="true">Filters</button>
     <button class="btn" id="btnColl">Collections</button>
-    <button class="btn" id="btnData">Library &amp; backup</button>
+    <button class="btn" id="btnData">Upload/Manage Wishlist</button>
   </div>
 </header>
 
@@ -870,13 +870,18 @@ function render(){
     : G.length
       ? `<div class="empty"><h3>Nothing matches</h3><p>Try clearing a filter or two.</p></div>`
       : `<div class="empty"><h3>No games here yet</h3>
-           <p>Open <b>Library &amp; backup</b> in the top bar to load a wishlist CSV,
+           <p>Open <b>Upload/Manage Wishlist</b> in the top bar to load a wishlist CSV,
               a <code>games.json</code> from the fetch tool, or put the built-in list back.</p></div>`;
 
+  // keep this short - it shares the toolbar row with everything else
   const pt = LIB.price_tracking;
-  $("#brandCount").textContent = `${G.length} games`
-    + (LIB.generated ? ` · data from ${LIB.generated}` : "")
-    + (pt && pt.last_check ? ` · prices checked ${pt.last_check}` : "");
+  const built = LIB.generated || "", checked = (pt && pt.last_check) || "";
+  const el = $("#brandCount");
+  el.textContent = `${G.length} games`
+    + (built && checked && built === checked ? ` · updated ${built}`
+       : (built ? ` · data ${built}` : "") + (checked ? ` · prices ${checked}` : ""));
+  el.title = (built ? `Game data built ${built}. ` : "")
+    + (checked ? `Prices last checked ${checked}.` : "Prices have not been checked yet.");
   const n = VIEW.length;
   $("#resultline").textContent = n===G.length
     ? `Showing all ${n} games`
@@ -1370,50 +1375,72 @@ function collectionsDialog(){
 function dataDialog(){
   const mineCount = U_KEYS.reduce((n,k) => n + Object.keys(U[k]||{}).length, 0);
   dialog("Upload/Manage Wishlist", `
-    <div class="optrow">
-      <h4>Load a full data file (best)</h4>
-      <p>Pick a <code>games.json</code> built by the fetch tool. This is the complete version:
-         screenshots, tags, ratings, reviews, prices — all of it straight from Steam.</p>
-      <input type="file" id="fJson" accept=".json,application/json">
-      <pre class="cmd">python tools\\fetch_steam_data.py "C:\\path\\to\\wishlist-steam.csv"</pre>
-      <p style="margin:8px 0 0">Then load <code>data\\games.json</code> with the picker above, or re-run
-         <code>tools\\build_site.py</code> to bake it into a fresh copy of this page.</p>
+    <div class="optrow" style="background:var(--slate-soft);border-color:#B9CCD0">
+      <h4>Two different things live here</h4>
+      <p style="margin-bottom:7px"><b>The games</b> — your Steam wishlist. It came from Steam and you can
+         export it again any time, so replacing it costs you nothing.</p>
+      <p style="margin-bottom:7px"><b>Your own notes</b> — notes, tags, price targets, statuses and
+         collections. These exist <b>only in this browser</b>. Steam has never seen them and there is no
+         other copy anywhere.</p>
+      <p style="margin:0">Neither one is your Steam <i>library</i> of games you own — this page only ever
+         deals with the wishlist, and it never signs in or touches your Steam account.</p>
     </div>
 
     <div class="optrow">
-      <h4>Load a Steam wishlist CSV (quick)</h4>
-      <p>Works straight away, but a CSV only carries what Steam puts in it: name, price, store link
-         and the date you wishlisted it. No tags, screenshots, ratings or reviews — this page will not
-         make those up. Run the fetch tool above when you want the full version.</p>
+      <h4>Step 1 — Get your wishlist out of Steam</h4>
+      <p>Steam has no export button of its own. This free tool does it: you open your wishlist page, paste
+         its script into the browser console, and it hands you a CSV. It works on your own wishlist while
+         you are signed in, and on anyone else's that is public.</p>
+      <a class="btn primary" href="https://responsive-muse.com/steam-tools/export-steam-wishlist/"
+         target="_blank" rel="noopener">Open the wishlist export tool ↗</a>
+      <p style="margin:10px 0 0">Choose the <b>CSV</b> format. That is exactly what Step 2 expects.</p>
+    </div>
+
+    <div class="optrow">
+      <h4>Step 2 — Put it on this page</h4>
+      <p><b>The CSV is instant</b>, but it only carries what Steam puts in it: name, price, store link and
+         the date you wishlisted the game. No tags, screenshots, ratings or reviews — this page will not
+         invent those.</p>
       <input type="file" id="fCsv" accept=".csv,text/csv">
+      <p style="margin:15px 0 6px"><b>Or load a <code>games.json</code></b> for the full version, with tags,
+         screenshots, ratings, reviews and price history. Build one from the CSV first:</p>
+      <pre class="cmd">python tools\\fetch_steam_data.py "C:\\path\\to\\wishlist-steam.csv"</pre>
+      <input type="file" id="fJson" accept=".json,application/json" style="margin-top:9px">
+    </div>
+
+    <div class="optrow danger">
+      <h4>Replace the games on this page</h4>
+      <p>Empties the page so you can load a different wishlist. There are <b>${G.length}</b> games here now.
+         <b>Your own notes are kept</b> — they re-attach to any game you load back in.</p>
+      <div class="row">
+        <button class="btn" id="clrLib">Remove the games</button>
+        <button class="btn" id="resetLib">Put the built-in wishlist back</button>
+      </div>
+    </div>
+
+    <div class="optrow" style="background:var(--amber-soft);border-color:#DEC58C">
+      <h4 style="color:#6B4A0E">Save my own notes to a file</h4>
+      <p>This is the half that cannot be fetched again. ${mineCount?`You have <b>${mineCount}</b> saved items.`:"Nothing saved yet."}
+         Clearing this browser's site data wipes them, so keep a copy somewhere.</p>
+      <div class="row">
+        <button class="btn primary" id="expUser">Save my notes to a file</button>
+        <label class="btn" style="cursor:pointer">Load notes from a file
+          <input type="file" id="impUser" accept=".json,application/json" hidden></label>
+      </div>
     </div>
 
     <div class="optrow">
-      <h4>Back up my notes, tags, targets and collections</h4>
-      <p>Your personal stuff lives in this browser only. It is <b>not</b> in the game data file, and it is
-         lost if you clear this browser's site data. ${mineCount?`You have ${mineCount} saved items.`:"Nothing saved yet."}</p>
-      <div class="row">
-        <button class="btn primary" id="expUser">Download backup</button>
-        <label class="btn" style="cursor:pointer">Restore from backup
-          <input type="file" id="impUser" accept=".json,application/json" hidden></label>
-        <button class="btn" id="expCsv">Export list as CSV</button>
-      </div>
+      <h4>Export what I am looking at</h4>
+      <p>A spreadsheet of the <b>${VIEW.length}</b> games currently showing, with my status, tags,
+         collections, price target and notes next to the Steam data.</p>
+      <button class="btn" id="expCsv">Export as CSV</button>
     </div>
 
     <div class="optrow danger">
-      <h4>Clear the wishlist</h4>
-      <p>Removes every game from this page so you can import your own. Your notes, tags and collections
-         are kept — they re-attach to any game you import again.</p>
-      <div class="row">
-        <button class="btn" id="clrLib">Clear the games</button>
-        <button class="btn" id="resetLib">Restore the built-in wishlist</button>
-      </div>
-    </div>
-
-    <div class="optrow danger">
-      <h4>Erase my notes, tags, targets and collections</h4>
-      <p>This cannot be undone. Download a backup first.</p>
-      <button class="btn" id="clrUser">Erase my personal data</button>
+      <h4>Erase my own notes</h4>
+      <p>Wipes every note, tag, price target, status, star and collection. This cannot be undone and only
+         a saved file can bring them back.</p>
+      <button class="btn" id="clrUser">Erase my notes</button>
     </div>`);
 
   $("#fJson").onchange = e => readFile(e.target.files[0], txt => {
@@ -1433,31 +1460,32 @@ function dataDialog(){
     toast(loadedMsg(games.length, stored)); closeDlg();
   });
 
-  $("#expUser").onclick = () => download("steam-wishlist-my-data.json", JSON.stringify(U,null,2));
+  $("#expUser").onclick = () => download("steam-wishlist-my-notes.json", JSON.stringify(U,null,2));
   $("#impUser").onchange = e => readFile(e.target.files[0], txt => {
-    let d; try{ d = JSON.parse(txt); }catch(err){ return toast("That backup is not valid JSON."); }
-    if(!d || typeof d!=="object") return toast("That backup looks wrong.");
+    let d; try{ d = JSON.parse(txt); }catch(err){ return toast("That file is not valid JSON."); }
+    if(!d || typeof d!=="object") return toast("That does not look like a saved notes file.");
     U = Object.assign(emptyUser(), d);
     for(const k of U_KEYS) U[k] = U[k] || {};
-    saveUser(); buildFacets(); render(); closeDlg(); toast("Backup restored.");
+    saveUser(); buildFacets(); render(); closeDlg(); toast("Notes loaded.");
   });
   $("#expCsv").onclick = exportCsv;
 
   $("#clrLib").onclick = () => {
-    if(!confirm("Remove all games from this page?\n\nYour notes, tags and collections are kept.")) return;
+    if(!confirm("Remove all games from this page?\n\nYour own notes, tags, targets and collections are kept, "
+              + "and re-attach if you load the same games back in.")) return;
     setLibrary({generated:"", source:"empty", games:[]});
-    toast("Wishlist cleared. Import your own below.");
+    toast("Games removed. Load your own in Step 2 above.");
   };
   $("#resetLib").onclick = () => {
     localStorage.removeItem(LS_LIB);
     LIB = BUILTIN; G = (LIB.games||[]).slice();
-    buildFacets(); render(); closeDlg(); toast("Built-in wishlist restored.");
+    buildFacets(); render(); closeDlg(); toast("Built-in wishlist is back.");
   };
   $("#clrUser").onclick = () => {
     if(!confirm("Erase every note, tag, status, star, price target and collection?\n\nThis cannot be undone.")) return;
     U = emptyUser();
     saveUser(); F.coll.clear(); F.mytag.clear(); F.status.clear(); F.flag.clear();
-    buildFacets(); render(); closeDlg(); toast("Personal data erased.");
+    buildFacets(); render(); closeDlg(); toast("Your notes have been erased.");
   };
 }
 
